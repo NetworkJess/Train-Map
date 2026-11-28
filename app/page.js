@@ -78,112 +78,92 @@ export default function Page() {
   }, [station]);
 
   return (
-      <>
-    <h1 style={{textAlign:"center", fontFamily: "monospace"}}>Irish Rail · live times </h1>
-    
-    <main style={{ 
-      fontFamily: "monospace", 
-      padding: 20, 
-      lineHeight: 1.6, 
-      display: "grid",
-      gridTemplateColumns: "260px 1fr 300px",
-      gap: 12,
-      boxSizing: "border-box",
-      height: "calc(100vh - 60px)", }}>
+    <>
+      <h1 className="page-title">Irish Rail · live times</h1>
 
-    <section style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <main className="panel-grid">
 
-      {/* 1. account */}
-      {user ? (
-        <div>
-          <p style={{ margin: 0, fontSize: 14, fontWeight: "bold" }}>{user.email}</p>
-          <button onClick={signOut}>Sign out</button>
-        </div>
-      ) : (
-        <div>
-          <Link href="/login">Sign in</Link>
-        </div>
-      )}
+        {/* ── left: account, picker, favourites ── */}
+        <section className="panel">
 
-      {/* 2. station picker + favourite button */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <label htmlFor="station">Station</label>
-        <select
-          id="station"
-          value={station}
-          onChange={(e) => setStation(e.target.value)}
-          style={{ width: "100%" }}
-        >
-          <option value="">— choose a station —</option>
-          {stations.map((s) => (
-            <option key={s.code} value={s.code}>{s.name}</option>
-          ))}
-        </select>
-        <button onClick={favouriteSelected} disabled={!station || !user || alreadyFaved}>
-          {alreadyFaved ? "★ Saved" : "☆ Save to favourites"}
-        </button>
-      </div>
+          {user ? (
+            <div style={{ marginBottom: 16 }}>
+              <p className="panel-title">Signed in</p>
+              <p style={{ margin: "0 0 6px", fontSize: 13 }}>{user.email}</p>
+              <button onClick={signOut}>Sign out</button>
+            </div>
+          ) : (
+            <div style={{ marginBottom: 16 }}>
+              <p className="panel-title">Account</p>
+              <Link href="/login">Sign in</Link>
+            </div>
+          )}
 
-      {/* 3. favourites list */}
-      <div>
-        <p style={{ margin: "0 0 6px", fontSize: 13, opacity: 0.7 }}>Favourites</p>
-        {favourites.length === 0 ? (
-          <p style={{ margin: 0, fontSize: 13, opacity: 0.5 }}>
-            {user ? "None saved yet." : "Sign in to save stations."}
-          </p>
-        ) : (
-          <ul style={{ margin: 0, paddingLeft: 18 }}>
-            {favourites.map((f) => (
-              <li key={f.id}>
-                <button
-                  onClick={() => setStation(f.station_code)}
-                  style={{ background: "none", border: "none", color: "inherit",
-                          font: "inherit", cursor: "pointer", padding: 0 }}
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 16 }}>
+            <label className="panel-title" htmlFor="station">Station</label>
+            <select
+              id="station"
+              value={station}
+              onChange={(e) => setStation(e.target.value)}
+              style={{ width: "100%" }}
+            >
+              <option value="">— choose a station —</option>
+              {stations.map((s) => (
+                <option key={s.code} value={s.code}>{s.name}</option>
+              ))}
+            </select>
+            <button onClick={favouriteSelected} disabled={!station || !user || alreadyFaved}>
+              {alreadyFaved ? "★ Saved" : "☆ Save to favourites"}
+            </button>
+          </div>
+
+          <p className="panel-title">Favourites</p>
+          {favourites.length === 0 ? (
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+              {user ? "None saved yet." : "Sign in to save stations."}
+            </p>
+          ) : (
+            <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>
+              {favourites.map((f) => (
+                <li
+                  key={f.id}
+                  style={{ display: "flex", justifyContent: "space-between",
+                           alignItems: "center", gap: 6, padding: "3px 0" }}
                 >
-                  {f.station_name}
-                </button>
-                <button onClick={() => removeFavourite(f.id)} title="Remove">×</button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+                  <button className="ghost" onClick={() => setStation(f.station_code)}>
+                    {f.station_name}
+                  </button>
+                  <button className="ghost" onClick={() => removeFavourite(f.id)} title="Remove">
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
 
-    </section>
+        </section>
 
-      <section>
-        <Map 
-              center={[53.3498, -6.2603]} 
-              markers={stations}
-              onSelect={setStation} />
+        {/* ── middle: map ── */}
+        <section className="panel panel-map">
+          <Map
+            center={[53.3395, -7.61596]}
+            markers={stations}
+            onSelect={setStation}
+            selected={station}
+          />
+        </section>
 
-      </section>
-
-      <section>
-
-        {/* lists + props: paint the live times for the chosen station */}
-        {!station ? (
-            <p>Pick a station to see live times.</p>
+        {/* ── right: live times ── */}
+        <section className="panel">
+          <p className="panel-title">Live times</p>
+          {!station ? (
+            <p className="muted" style={{ fontSize: 13 }}>Pick a station to see live times.</p>
           ) : (
             <TrainList trains={trains} loading={loading} />
           )}
+        </section>
 
-      </section>
-    </main>
+      </main>
     </>
   );
-}
-
-// Very small XML parser helpers (Irish Rail returns XML, not JSON).
-
-
-
-function parseTrains(xml) {
-  const blocks = xml.split("<objStationData>").slice(1);
-  return blocks
-    .map((b) => ({
-      destination: tag(b, "Destination"),
-      exptime: tag(b, "Expdepart"), // expected departure
-    }))
-    .filter((t) => t.destination);
 }

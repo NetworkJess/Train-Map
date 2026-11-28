@@ -1,28 +1,144 @@
+/* ── design tokens ─────────────────────────────────────────── */
+:root {
+  --bg:         #0d1117;
+  --panel:      #161b22;
+  --border:     #30363d;
+  --text:       #e6edf3;
+  --muted:      #8b949e;
+  --accent:     #58a6ff;
+  --accent-dim: #1f6feb33;
+}
+
+/* ── layout ────────────────────────────────────────────────── */
+.panel-grid {
+  display: grid;
+  grid-template-columns: 260px 1fr 300px;
+  gap: 12px;
+  padding: 0 20px 20px;
+  box-sizing: border-box;
+  height: calc(100vh - 52px);
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 12px;
+  overflow-y: auto;
+  min-height: 0; /* lets the panel scroll inside the grid instead of overflowing */
+}
+
+.panel-map {
+  padding: 0;      /* map fills the panel edge to edge */
+  overflow: hidden;
+}
+
+.panel-title {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+
+/* ── controls ──────────────────────────────────────────────── */
+select,
+input,
+button {
+  font-family: inherit;
+  font-size: 13px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 6px 8px;
+}
+
+select:focus,
+input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-dim);
+}
+
+button {
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* unstyled button used for list items and the remove control */
+.ghost {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--text);
+  text-align: left;
+  font-size: 13px;
+}
+
+.ghost:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+/* ── map markers ───────────────────────────────────────────── */
 .rail-marker {
   width: 8px;
   height: 8px;
-  background: #58a6ff;          /* one accent, GitHub-dark blue */
-  border: 1px solid #0d1117;    /* dark ring separates dots from tiles */
+  background: var(--accent);
+  border: 1px solid var(--bg);
   border-radius: 50%;
-  box-shadow: 0 0 4px #58a6ff66; /* faint glow — the "cyber" hint, restrained */
-}
-.rail-marker:hover {
-  background: #e6edf3;
-  box-shadow: 0 0 8px #58a6ff;
+  box-shadow: 0 0 4px #58a6ff66;
 }
 
-/* Leaflet popups, matched to the theme */
+.rail-marker:hover {
+  background: var(--text);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+.rail-marker-selected {
+  background: #f0883e;          /* amber — distinct from the blue accent */
+  box-shadow: 0 0 10px #f0883e;
+  z-index: 1000 !important;     /* above other markers */
+}
+
+/* ── Leaflet popups ────────────────────────────────────────── */
 .leaflet-popup .leaflet-popup-content-wrapper,
 .leaflet-popup .leaflet-popup-tip {
-  background: #161b22;
-  color: #e6edf3;
+  background: var(--panel);
+  color: var(--text);
   font-family: monospace;
-  border: 1px solid #30363d;
-  border-radius: 2px;           /* square-ish, not round */
+  border: 1px solid var(--border);
+  border-radius: 2px;
 }
-.leaflet-popup-content { 
-  margin: 8px 12px; 
+
+.leaflet-popup-content {
+  margin: 8px 12px;
 }
-.leaflet-container a.leaflet-popup-close-button{
-  color: #8b949e;
+
+.leaflet-container a.leaflet-popup-close-button {
+  color: var(--muted);
+}
+
+/* ── text ──────────────────────────────────────────────────── */
+.page-title {
+  font-family: monospace;
+  font-size: 15px;
+  letter-spacing: 0.05em;
+  text-align: center;
+  margin: 14px 0;
+  color: var(--text);
+}
+
+.muted {
+  color: var(--muted);
 }
