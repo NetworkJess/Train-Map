@@ -297,5 +297,3 @@ empty list, not an error.
   constraint on `(user_id, station_code)` would enforce it properly.
 - The CARTO basemap is used on its free tier, which is suitable for coursework
   and demonstration but not for significant traffic.
-- No email confirmation is required in development; a production app should
-  keep it enabled.
