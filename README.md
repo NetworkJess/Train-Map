@@ -1,14 +1,16 @@
 # Train-Map
 
 Live Irish Rail times and a map of the rail network, built with Next.js. Pick a
-station to see its upcoming departures and expected times, see every station on
-a map, and sign in to save preferred stations that follow you between visits.
+station to see its upcoming departures, find any station on a dark map, and sign
+in to save preferred stations that follow you between visits.
 
 Data comes from the official
 [Irish Rail realtime API](https://api.irishrail.ie/realtime/) (no key
-required). The map uses [Leaflet](https://leafletjs.com/) with OpenStreetMap
-tiles. User accounts and saved stations are stored in
-[Supabase](https://supabase.com/).
+required). The map uses [Leaflet](https://leafletjs.com/) with
+[CARTO](https://carto.com/basemaps) dark basemap tiles. User accounts and saved
+stations are stored in [Supabase](https://supabase.com/).
+
+Deployed with Netlify.
 
 ---
 
@@ -17,7 +19,8 @@ tiles. User accounts and saved stations are stored in
 - **Node.js 18.17 or newer** (built and tested on Node 22) — check with
   `node -v`
 - **npm** (ships with Node) — check with `npm -v`
-- A **Supabase project** (free tier) — see step 3 below
+- A **Supabase project** (free tier) — see step 2
+- A **CARTO API key** (free tier) — see step 3
 
 You do **not** need to install Next.js, React, Leaflet or Supabase globally;
 `npm install` handles all of them.
@@ -58,6 +61,9 @@ create policy "own favourites readable" on public.favourites
 
 create policy "own favourites insertable" on public.favourites
   for insert with check (auth.uid() = user_id);
+
+create policy "own favourites deletable" on public.favourites
+  for delete using (auth.uid() = user_id);
 ```
 
 > **Both grants and policies are needed.** Table privileges and row-level
@@ -65,29 +71,38 @@ create policy "own favourites insertable" on public.favourites
 > `permission denied for table favourites`, and without the policies every
 > user would see every row.
 
-### 3. Add environment variables
+### 3. Get a CARTO key
 
-Create **`.env.local`** in the project root (it is gitignored — never commit
-it) with the two values from your Supabase project's
-**Settings → API** page:
+Register at [carto.com](https://carto.com/basemaps) — the free tier covers
+this. CARTO emails you the key and the tile URL format:
+
+```
+https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png?key=YOUR_KEY
+```
+
+The parameter is **`key=`**, not `api_key=`, and that is easy to get wrong.
+
+### 4. Add environment variables
+
+Create **`.env.local`** in the project root. It is gitignored — never commit it.
 
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+NEXT_PUBLIC_CARTO_KEY=your-carto-key
 ```
 
-No quotes, no spaces around `=`. The anon key is designed to be public — it is
-safe in the browser. Security is enforced by the row-level policies above.
+No quotes, no spaces around `=`. The Supabase anon key and the CARTO key are
+both designed to be visible in the browser — security is enforced by the
+row-level policies, not by hiding these values.
 
-### 4. Run
+### 5. Run
 
 ```bash
 npm run dev
 ```
 
 Open **http://localhost:3000**.
-
-The dev server must stay running while you use the app. Stop it with `Ctrl-C`.
 
 > If port 3000 is already in use, run `npm run dev -- -p 3001` instead.
 
@@ -98,14 +113,15 @@ The dev server must stay running while you use the app. Stop it with `Ctrl-C`.
 
 ## What you'll see
 
-- **`/`** — three panels: the account and station picker with your saved
-  favourites on the left, a map of the rail network in the middle, and the
-  selected station's live departures on the right.
+- **`/`** — three panels: account and station picker with saved favourites on
+  the left, a dark map of the rail network in the middle, and the selected
+  station's live departures on the right.
 - **`/login`** — sign up or sign in with an email and password.
+- **`/map`** — a standalone full-page map view.
 
-Selecting a station from the dropdown, by clicking a map marker, or by
-clicking a saved favourite all update the same selection, so the map, the
-picker and the times panel never disagree.
+Selecting a station from the dropdown, by clicking a map marker, or by clicking
+a saved favourite all update the same selection, so the map, the picker and the
+times panel never disagree. The selected station's marker is highlighted.
 
 Favourites require an account. When signed out, the picker and map still work
 but nothing can be saved.
@@ -143,6 +159,9 @@ rm -rf .next
 npm run dev
 ```
 
+**Only part of a change shows up in the browser** — hard-refresh with
+`Ctrl+Shift+R`. Next.js caches client chunks aggressively in development.
+
 **`supabaseUrl is required`** — the environment variables are missing or
 misnamed. Check `.env.local` exists in the project root and uses exactly
 `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`, then restart
@@ -152,13 +171,18 @@ the dev server.
 Row-level security policies do not grant table access; both are required. See
 step 2.
 
-**`/api/favourites` returns `401`** — expected when there's no signed-in
+**`/api/favourites` returns `401`** — expected when there is no signed-in
 session. The route requires a `Bearer` token; opening the URL directly in a
 browser address bar can never send one. It returns `401` by design.
 
-**Favourites list is empty despite saving** — check the two-account case: rows
-are scoped to the user who saved them. If a row was inserted before sign-in
-existed, its `user_id` is `null` and it will match no user.
+**Favourites list is empty despite saving** — rows are scoped to the user who
+saved them. A row inserted before sign-in existed has `user_id` set to `null`
+and will match no user.
+
+**The map tiles read "API KEY REQUIRED"** — the CARTO key is missing, wrong, or
+under the wrong parameter name. Test the tile URL directly in a browser tab
+before changing code; the parameter is `key=`, and the host needs no `{s}`
+subdomain.
 
 **The page loads but no stations appear** — a proxy route failed. Check the
 terminal for an error, and confirm your machine can reach
@@ -168,15 +192,12 @@ terminal for an error, and confirm your machine can reach
 `Expdepart` (not `Exdepart`). The parser fails silently on a wrong field name,
 so this is always worth checking first.
 
-**`/map` shows a grey or blank box** — a Leaflet container with no height. The
-map must have an explicit height; Leaflet cannot measure a container whose
-height is `0` or `auto`.
+**The map is a grey or blank box** — a Leaflet container with no height.
+Leaflet cannot measure a container whose height is `0` or `auto`.
 
-**Map markers are invisible or square** — markers use a styled `divIcon`
-rather than Leaflet's default images, so no PNG is fetched. If a marker is
-missing entirely, check the station's coordinates: Irish Rail reports `0, 0`
-for a few stations, which are filtered out, and one station (Adamstown) reports
-a truncated longitude.
+**A marker is in the wrong place, or missing** — Irish Rail reports `0, 0` for
+four stations, which are filtered out, and reports a truncated longitude for
+Adamstown. Type-checking coordinates does not establish that they are correct.
 
 **`Module not found: Can't resolve '@/...'`** — the `@/` alias points at the
 **project root**, so `@/components/x` means `Train-map/components/x`, *not*
@@ -195,7 +216,7 @@ rendered on the server. It must be loaded with `next/dynamic` and
 Train-map/
 ├── app/
 │   ├── layout.js                # page shell, metadata, global CSS import
-│   ├── globals.css              # theme: marker + Leaflet popup styles
+│   ├── globals.css              # theme tokens, panels, controls, map styles
 │   ├── page.js                  # "/" — three-panel app (client component)
 │   ├── login/
 │   │   └── page.js              # "/login" — sign in / sign up
@@ -204,14 +225,14 @@ Train-map/
 │   ├── components/
 │   │   ├── train-list.jsx       # renders the list of departures
 │   │   ├── map.jsx              # dynamic wrapper (ssr: false) for Leaflet
-│   │   ├── leaflet-map.jsx      # the actual Leaflet map + markers
+│   │   ├── leaflet-map.jsx      # the Leaflet map, markers and selection
 │   │   └── auth-form.jsx        # sign in / sign up form
 │   └── api/
 │       ├── stations/route.js    # GET station list (JSON)
 │       ├── trains/route.js      # GET live times for a station (XML proxy)
 │       ├── trains/json/route.js # GET live times for a station (JSON)
 │       ├── trains/now/route.js  # GET the server's current time
-│       └── favourites/route.js  # GET/POST saved stations (token required)
+│       └── favourites/route.js  # GET / POST / DELETE saved stations
 ├── lib/
 │   ├── irishrail.js             # Irish Rail fetch + XML parsing
 │   └── supabase.js              # Supabase clients + auth helpers
@@ -231,10 +252,14 @@ render with `window is not defined`. `map.jsx` uses
 only loads in the browser.
 
 **Two Supabase clients.** `lib/supabase.js` exports a shared client (anonymous)
-and `supabaseAsUser(token)`, which builds a per-request client that carries a
+and `supabaseAsUser(token)`, which builds a per-request client carrying a
 user's access token. The shared client is used in the browser, where the
 session already exists; the per-request one is used in route handlers, which
 otherwise have no idea who is asking.
+
+**Theming.** Colours live as CSS custom properties at the top of
+`globals.css`. Changing `--accent` restyles the markers, controls and focus
+rings in one place.
 
 ---
 
@@ -248,10 +273,12 @@ otherwise have no idea who is asking.
 | GET | `/api/trains/now` | — | The server's current local time |
 | GET | `/api/favourites` | Bearer token | The signed-in user's saved stations |
 | POST | `/api/favourites` | Bearer token | Saves a station for that user |
+| DELETE | `/api/favourites?id=<uuid>` | Bearer token | Removes one saved station |
 
-`/api/favourites` expects `Authorization: Bearer <access_token>` and returns
-`401` without it. Request bodies and responses use camelCase
-(`stationCode`, `stationName`); database columns use snake_case.
+The favourites endpoints expect `Authorization: Bearer <access_token>` and
+return `401` without it. Request bodies and responses use camelCase
+(`stationCode`, `stationName`); database columns use snake_case
+(`station_code`, `station_name`).
 
 Station codes are short and not guessable — `CNLLY` is Dublin Connolly. Get the
 full list from `/api/stations`. An unknown station code returns `200` with an
@@ -263,8 +290,12 @@ empty list, not an error.
 
 - Favourites are scoped per user by row-level security, so two accounts cannot
   see each other's saved stations.
+- Authentication is handled by Supabase's auth service rather than by an
+  endpoint of the application. The resulting session token is what
+  authenticates the favourites endpoints.
 - Duplicate saves are prevented by the UI but not by the database; a unique
   constraint on `(user_id, station_code)` would enforce it properly.
-- No email confirmation is required in development, but a production app should
+- The CARTO basemap is used on its free tier, which is suitable for coursework
+  and demonstration but not for significant traffic.
+- No email confirmation is required in development; a production app should
   keep it enabled.
-- The app is deployed with Netlify, which builds from `main` on every push.

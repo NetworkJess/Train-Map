@@ -95,7 +95,7 @@ export default function Page() {
           ) : (
             <div style={{ marginBottom: 16 }}>
               <p className="panel-title">Account</p>
-              <Link href="/login">Sign in</Link>
+              <Link className="btn" href="/login">Sign in</Link>
             </div>
           )}
 
